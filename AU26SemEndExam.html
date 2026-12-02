@@ -74,13 +74,27 @@
             box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
         }
 
+        /* Doomsday (Vacation End / Class Start) Styling */
+        .exam-card.doomsday-card {
+            background-color: #fff5f5;
+            border: 2px dashed #feb2b2;
+            border-top: 5px solid #e53e3e;
+        }
+        .doomsday-card .course-code { color: #e53e3e; }
+        .doomsday-card .countdown { background: #fed7d7; color: #9b2c2c; }
+        .doomsday-card .task-checkbox:checked ~ .task-label {
+            background-color: #e53e3e;
+            border-color: #e53e3e;
+            box-shadow: 0 2px 4px rgba(229, 62, 62, 0.3);
+        }
+
         /* State when exam is over (Ash color) */
         .exam-card.is-over {
-            border-top-color: var(--ash);
+            border: none;
+            border-top: 5px solid var(--ash);
             background-color: #e2e8f0;
             opacity: 0.7;
             filter: grayscale(80%);
-            border-bottom: none;
         }
 
         .exam-card.is-over * { color: #4a5568 !important; }
@@ -97,6 +111,7 @@
         .gap-safe { background-color: var(--safe-bg); color: var(--safe-text); }
         .gap-warning { background-color: var(--warning-bg); color: var(--warning-text); }
         .gap-start { background-color: #e2e8f0; color: #4a5568; }
+        .gap-vacation { background-color: #4299e1; color: white; }
 
         .course-code {
             font-size: 0.9rem;
@@ -207,7 +222,24 @@
     </div>
 
     <script>
-        // Autumn 2026 Semester End 4th Semester (24XX) Subjects — Published 02.12.2026
+        // Safe localStorage wrappers so Android content:// local previews never crash
+        function safeGet(key) {
+            try {
+                return localStorage.getItem(key);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function safeSet(key, value) {
+            try {
+                localStorage.setItem(key, value);
+            } catch (e) {
+                // Ignored in restricted local file viewers
+            }
+        }
+
+        // Autumn 2026 Semester End 4th Semester (24XX) Subjects + Spring-2027 Doomsday
         const exams = [
             { id: "eee2411", code: "EEE-2411", title: "Electronics-II", date: "2026-12-20T09:30:00+06:00", type: "exam" },
             { id: "gebl2401", code: "GEBL-2401", title: "Bengali Language and Literature", date: "2026-12-22T09:30:00+06:00", type: "exam" },
@@ -215,7 +247,8 @@
             { id: "eee2407", code: "EEE-2407", title: "Digital Electronics", date: "2026-12-29T09:30:00+06:00", type: "exam" },
             { id: "math2409", code: "MATH-2409", title: "Mathematics-IV", date: "2027-01-02T09:30:00+06:00", type: "exam" },
             { id: "eee2415", code: "EEE-2415", title: "Transmission & Distribution of Electrical Power System", date: "2027-01-05T09:30:00+06:00", type: "exam" },
-            { id: "acc2401", code: "ACC-2401", title: "Financial & Managerial Accounting", date: "2027-01-07T09:30:00+06:00", type: "exam" }
+            { id: "acc2401", code: "ACC-2401", title: "Financial & Managerial Accounting", date: "2027-01-07T09:30:00+06:00", type: "exam" },
+            { id: "doomsday", code: "💀 DOOMSDAY", title: "Commencement of Classes, Spring-2027 (RIP Freedom) 😭", date: "2027-01-24T08:00:00+06:00", type: "doomsday" }
         ];
 
         const container = document.getElementById("exam-container");
@@ -229,7 +262,7 @@
                 const dateString = examDateObj.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
                 const dayString = examDateObj.toLocaleDateString('en-GB', { weekday: 'long' });
 
-                // --- Gap Calculator Logic ---
+                // --- Gap & Vacation Calculator Logic ---
                 let gapBadgeHTML = "";
                 let prevExam = null;
                 for (let i = index - 1; i >= 0; i--) {
@@ -239,7 +272,18 @@
                     }
                 }
 
-                if (!prevExam) {
+                if (exam.type === "doomsday") {
+                    if (prevExam) {
+                        const prevDate = new Date(prevExam.date);
+                        const currDate = new Date(exam.date);
+                        prevDate.setHours(0, 0, 0, 0);
+                        currDate.setHours(0, 0, 0, 0);
+                        const diffTime = Math.abs(currDate - prevDate);
+                        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+                        const vacationDays = diffDays - 1;
+                        gapBadgeHTML = `<div class="gap-badge gap-vacation">🏖️ ${vacationDays} Days of Freedom</div>`;
+                    }
+                } else if (!prevExam) {
                     gapBadgeHTML = `<div class="gap-badge gap-start">🚀 First Final</div>`;
                 } else {
                     const prevDate = new Date(prevExam.date);
@@ -260,7 +304,7 @@
                 }
 
                 const card = document.createElement("div");
-                card.className = "exam-card";
+                card.className = exam.type === "doomsday" ? "exam-card doomsday-card" : "exam-card";
                 card.id = `card-${exam.id}`;
 
                 let cardHTML = `
@@ -275,15 +319,24 @@
                     <div class="tasks-container">
                 `;
 
-                const currentTasks = [
-                    { id: "theory", label: "Theory Read" },
-                    { id: "pq", label: "PQ Solved" },
-                    { id: "rev", label: "Final Revision" }
-                ];
+                let currentTasks = [];
+                if (exam.type === "doomsday") {
+                    currentTasks = [
+                        { id: "cry", label: "😭 Cry Internally" },
+                        { id: "sleep", label: "🛌 Mourn Sleep Schedule" },
+                        { id: "bag", label: "🎒 Find ID Card" }
+                    ];
+                } else {
+                    currentTasks = [
+                        { id: "theory", label: "Theory Read" },
+                        { id: "pq", label: "PQ Solved" },
+                        { id: "rev", label: "Final Revision" }
+                    ];
+                }
 
                 currentTasks.forEach(task => {
                     const storageKey = `autumn26final-${exam.id}-${task.id}`;
-                    const isChecked = localStorage.getItem(storageKey) === 'true' ? 'checked' : '';
+                    const isChecked = safeGet(storageKey) === 'true' ? 'checked' : '';
 
                     cardHTML += `
                         <div class="task-item">
@@ -300,7 +353,7 @@
         }
 
         window.saveProgress = function(key, isChecked) {
-            localStorage.setItem(key, isChecked);
+            safeSet(key, isChecked);
         };
 
         function updateTimers() {
@@ -308,7 +361,6 @@
 
             exams.forEach(exam => {
                 const examTime = new Date(exam.date).getTime();
-
                 // Semester End exams are 2.5 hours duration (9:30 AM to 12:00 PM)
                 const examDurationMs = 2.5 * 60 * 60 * 1000;
                 const eventEndTime = examTime + examDurationMs;
@@ -322,5 +374,40 @@
                     if (!cardElement.classList.contains("is-over")) {
                         cardElement.classList.add("is-over");
                     }
-                    timerElement.innerHTML = "Exam Completed";
-                    timerElement.style.color = "
+                    timerElement.innerHTML = exam.type === "doomsday" ? "Welcome to 5th Sem Suffering" : "Exam Completed";
+                    timerElement.style.color = "inherit";
+                    return;
+                }
+
+                if (now >= examTime && now <= eventEndTime) {
+                    if (exam.type === "doomsday") {
+                        timerElement.innerHTML = "Spring-2027 Has Begun 💀";
+                        timerElement.style.color = "#9b2c2c";
+                    } else {
+                        timerElement.innerHTML = "Exam in Progress! ✍️";
+                        timerElement.style.color = "#e53e3e";
+                    }
+                    return;
+                }
+
+                const distance = examTime - now;
+                const msPerSecond = 1000;
+                const msPerMinute = msPerSecond * 60;
+                const msPerHour = msPerMinute * 60;
+                const msPerDay = msPerHour * 24;
+
+                const days = Math.floor(distance / msPerDay);
+                const hours = Math.floor((distance % msPerDay) / msPerHour);
+                const minutes = Math.floor((distance % msPerHour) / msPerMinute);
+                const seconds = Math.floor((distance % msPerMinute) / msPerSecond);
+
+                timerElement.innerHTML = `${days}d ${hours}h ${minutes}m ${seconds}s`;
+            });
+        }
+
+        renderExams();
+        updateTimers();
+        setInterval(updateTimers, 1000);
+    </script>
+</body>
+</html>
